@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pulau Terapung — Survival</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10151c;font-family:system-ui,-apple-system,sans-serif;touch-action:none}canvas{display:block}.hud{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 2px 4px #000}.top{position:absolute;left:16px;right:16px;top:12px;display:flex;justify-content:space-between}.status{display:flex;gap:8px}.chip{height:42px;min-width:92px;padding:7px 10px;border:1px solid #ffffff35;border-radius:11px;background:#10151bca;backdrop-filter:blur(8px);font-size:12px}.bar{height:7px;margin-top:5px;border-radius:5px;background:#0008;overflow:hidden}.bar i{display:block;height:100%;width:100%;border-radius:5px}.health i{background:#69cf73}.hunger i{background:#eeb45a}.bottom{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:7px;pointer-events:auto}.slot{width:58px;height:58px;border:2px solid #ffffff38;border-radius:10px;background:#111827dd;display:grid;place-items:center;font-size:24px;position:relative}.slot.selected{border-color:#f6c768;box-shadow:0 0 15px #f6c76855}.slot b{position:absolute;right:5px;bottom:3px;font-size:11px}.actions{position:absolute;right:18px;bottom:125px;display:grid;gap:10px;pointer-events:auto}.btn{width:64px;height:64px;border-radius:50%;border:2px solid #ffffff55;background:#111827cc;color:white;font-size:24px;display:grid;place-items:center}.btn.small{width:50px;height:50px;font-size:18px}.joystick{position:absolute;left:24px;bottom:100px;width:112px;height:112px;border:2px solid #ffffff35;border-radius:50%;background:#10151b55;pointer-events:auto}.knob{position:absolute;width:46px;height:46px;border-radius:50%;left:33px;top:33px;background:#ffffff9a;border:2px solid white}.craft{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 30px));padding:14px;border:1px solid #ffffff38;border-radius:15px;background:#10151bee;pointer-events:auto;display:none}.craft h3{margin:3px 0 12px}.recipe{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:#ffffff10;margin:6px 0}.recipe button{border:0;border-radius:7px;padding:8px 10px;background:#d9a84a;color:#17202a;font-weight:bold}.toast{position:absolute;left:50%;top:80px;transform:translateX(-50%);background:#111827dd;border:1px solid #ffffff35;border-radius:9px;padding:9px 14px;opacity:0;transition:.25s}.toast.show{opacity:1}.crosshair{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border:1px solid white;border-radius:50%;box-shadow:0 0 3px black}.title{position:absolute;left:16px;top:66px;font-weight:800;font-size:13px;color:#e9f6ff}.title span{display:block;color:#bde3dd;font-size:11px;font-weight:500;margin-top:3px}.prompt{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);padding:8px 12px;border-radius:8px;background:#111827bb;font-size:13px;display:none}
+@media(max-width:700px){.chip{height:38px;min-width:76px;font-size:11px}.slot{width:48px;height:48px}.bottom{bottom:12px}.joystick{left:14px;bottom:82px;width:96px;height:96px}.knob{width:42px;height:42px;left:27px;top:27px}.actions{right:12px;bottom:108px}.btn{width:58px;height:58px}.title{top:58px}.top{left:8px;right:8px}}
+</style>
+</head>
+<body>
+<div id="game"></div><div class="hud">
+<div class="top"><div class="status"><div class="chip health">NYAWA<div class="bar"><i id="hpbar"></i></div></div><div class="chip hunger">LAHAR<div class="bar"><i id="foodbar"></i></div></div></div><div class="chip" id="coords">HARI 1<br><small>PULAU UAP</small></div></div>
+<div class="title">SURVIVAL<span id="objective">Kumpulkan kayu dan batu</span></div><div class="crosshair"></div><div id="prompt" class="prompt"></div><div class="toast" id="toast"></div>
+<div class="joystick" id="joy"><div class="knob" id="knob"></div></div>
+<div class="actions"><button class="btn small" id="jump">↑</button><button class="btn" id="action">✋</button></div>
+<div class="bottom" id="slots"></div>
+<div class="craft" id="craft"><h3>🔨 Bikin Alat & Bangunan</h3><div id="recipes"></div></div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const box=document.getElementById('game'), scene=new THREE.Scene(); scene.fog=new THREE.FogExp2(0x9bc5c7,.018);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500); camera.rotation.order='YXZ';
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;box.appendChild(renderer.domElement);
+scene.background=new THREE.Color(0x8ebbc1);scene.add(new THREE.HemisphereLight(0xcceeff,0x3d4d31,2));
+const sun=new THREE.DirectionalLight(0xffe7bd,3);sun.position.set(-60,90,-30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=sun.shadow.camera.bottom=-90;sun.shadow.camera.right=sun.shadow.camera.top=90;scene.add(sun);
+// water
+const water=new THREE.Mesh(new THREE.CircleGeometry(210,64),new THREE.MeshStandardMaterial({color:0x2c91a1,roughness:.25,metalness:.15,transparent:true,opacity:.92}));water.rotation.x=-Math.PI/2;water.position.y=-1.15;scene.add(water);
+// island
+const island=new THREE.Group();scene.add(island);const islandMat=new THREE.MeshStandardMaterial({color:0x6f9a52,roughness:.9});
+for(let i=0;i<150;i++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*28;const h=.2-Math.random()*2;const g=new THREE.Mesh(new THREE.DodecahedronGeometry(.8+Math.random()*1.3,1),i%5?islandMat:new THREE.MeshStandardMaterial({color:0x8c7551,roughness:1}));g.position.set(Math.cos(a)*r,h,Math.sin(a)*r);g.scale.y=.25+Math.random()*.3;g.rotation.set(Math.random(),Math.random(),Math.random());g.receiveShadow=g.castShadow=true;island.add(g)}
+// rocks
+const objects=[], rocks=[], trees=[], animals=[];
+function mesh(g,m,p){const o=new THREE.Mesh(g,m);o.position.set(p.x,p.y,p.z);o.castShadow=o.receiveShadow=true;scene.add(o);return o}
+for(let i=0;i<28;i++){const a=Math.random()*6.28,r=6+Math.random()*20;const rock=mesh(new THREE.DodecahedronGeometry(.7+Math.random()*1.1,1),new THREE.MeshStandardMaterial({color:0x748078,roughness:.9}),{x:Math.cos(a)*r,y:.3, z:Math.sin(a)*r});rock.userData={type:'rock',hp:3};rocks.push(rock);objects.push(rock)}
+function makeTree(x,z,s=1){const g=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25*s,.38*s,2.8*s,7),new THREE.MeshStandardMaterial({color:0x5a3d25,roughness:1}));trunk.position.y=1.4*s;trunk.castShadow=true;g.add(trunk);const leafMat=new THREE.MeshStandardMaterial({color:0x3d7840,roughness:.9});for(let j=0;j<3;j++){const leaf=new THREE.Mesh(new THREE.DodecahedronGeometry(1.25*s,1),leafMat);leaf.position.set((j-1)*.35*s,(3+j*.35)*s,(j%2)*.25*s);leaf.castShadow=true;g.add(leaf)}g.position.set(x,0,z);g.userData={type:'tree',hp:3};scene.add(g);trees.push(g);objects.push(g)}
+for(let i=0;i<24;i++){const a=Math.random()*6.28,r=8+Math.random()*19;makeTree(Math.cos(a)*r,Math.sin(a)*r,.8+Math.random()*.45)}
+// animals
+function makeAnimal(x,z){const g=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color:0xb98a56,roughness:.8});const body=new THREE.Mesh(new THREE.SphereGeometry(.65,12,8),mat);body.scale.set(1.35,.75,1);body.position.y=.8;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.38,10,8),mat);head.position.set(.85,.95,0);g.add(head);for(const sx of [-.45,.45])for(const sz of [-.35,.35]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,.55,6),mat);leg.position.set(sx,.35,sz);g.add(leg)}g.position.set(x,.1,z);g.userData={type:'animal',hp:3,dx:Math.random()*2-1,dz:Math.random()*2-1,phase:Math.random()*10};scene.add(g);animals.push(g);objects.push(g)}
+for(let i=0;i<7;i++)makeAnimal((Math.random()-0.5)*38,(Math.random()-0.5)*38);
+// player
+const player=new THREE.Group();scene.add(player);const body=mesh(new THREE.CapsuleGeometry(.42,1.05,4,8),new THREE.MeshStandardMaterial({color:0x3a6d82,roughness:.7}),{x:0,y:1.1,z:7});body.castShadow=true;player.add(body);body.position.set(0,0,0);const head=mesh(new THREE.SphereGeometry(.35,12,8),new THREE.MeshStandardMaterial({color:0xd8a37a,roughness:.8}),{x:0,y:1.9,z:7});head.castShadow=true;player.add(head);head.position.set(0,.85,0);scene.remove(body);scene.remove(head);player.position.set(0,0,7);
+let yaw=0,pitch=-.12,vy=0,grounded=true,health=100,hunger=100,day=1,dayTime=.25;
+const inv={Kayu:0,Batu:0,Daging:0,Obor:0,Beliung:0,Tali:0,Rumah:0};let selected='Beliung';
+const slots=['Beliung','Obor','Rumah','Daging','Kayu','Batu'];
+function renderSlots(){const el=document.getElementById('slots');el.innerHTML='';slots.forEach((n,i)=>{const d=document.createElement('div');d.className='slot'+(n===selected?' selected':'');d.innerHTML=(n==='Beliung'?'⛏':n==='Obor'?'🔥':n==='Rumah'?'🏠':n==='Daging'?'🍖':n==='Kayu'?'🪵':'🪨')+`<b>${inv[n]||''}</b>`;d.onclick=()=>{selected=n;renderSlots()};el.appendChild(d)})}renderSlots();
+// joystick
+let joy=false,jx=0,jz=0;const joyEl=document.getElementById('joy'),knob=document.getElementById('knob');joyEl.addEventListener('pointerdown',e=>{joy=true;joyEl.setPointerCapture(e.pointerId);moveJoy(e)});joyEl.addEventListener('pointermove',e=>{if(joy)moveJoy(e)});joyEl.addEventListener('pointerup',()=>{joy=false;jx=jz=0;knob.style.transform='translate(0,0)'});
+function moveJoy(e){const r=joyEl.getBoundingRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const l=Math.hypot(dx,dy),m=32;if(l>m){dx*=m/l;dy*=m/l}knob.style.transform=`translate(${dx}px,${dy}px)`;jx=dx/m;jz=dy/m}
+// look drag
+let look=false,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{look=true;lastX=e.clientX;lastY=e.clientY});addEventListener('pointerup',()=>look=false);renderer.domElement.addEventListener('pointermove',e=>{if(!look)return;yaw-= (e.clientX-lastX)*.004;pitch-= (e.clientY-lastY)*.003;pitch=Math.max(-1.25,Math.min(.55,pitch));lastX=e.clientX;lastY=e.clientY});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')action();if(e.code==='KeyC')toggleCraft()});addEventListener('keyup',e=>keys[e.code]=false);
+const keys={};document.getElementById('action').onclick=action;document.getElementById('jump').onclick=()=>{if(player.position.y<1.3)vy=7};
+function toast(s){const t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1400)}
+function toggleCraft(){const c=document.getElementById('craft');c.style.display=c.style.display==='block'?'none':'block'}
+const recipeEl=document.getElementById('recipes');[
+['Beliung','Kayu ×3 + Batu ×2',{Kayu:3,Batu:2}],['Obor','Kayu ×2 + Batu ×1',{Kayu:2,Batu:1}],['Rumah','Kayu ×8',{Kayu:8}],['Tali','Kayu ×2',{Kayu:2}]
+].forEach(r=>{const d=document.createElement('div');d.className='recipe';d.innerHTML=`<span><b>${r[0]}</b><br><small>${r[1]}</small></span><button>Bikin</button>`;d.querySelector('button').onclick=()=>craft(r[0],r[2]);recipeEl.appendChild(d)});
+function craft(name,cost){for(const k in cost)if((inv[k]||0)<cost[k])return toast('Bahan kurang');for(const k in cost)inv[k]-=cost[k];inv[name]=(inv[name]||0)+1;if(name==='Rumah')buildHouse();selected=name;renderSlots();toast(name+' dibuat')}
+function buildHouse(){const g=new THREE.Group();const wallMat=new THREE.MeshStandardMaterial({color:0x9c6941,roughness:.85});for(const x of [-1.5,1.5])for(const z of [-1.2,1.2]){const p=new THREE.Mesh(new THREE.BoxGeometry(.25,2.5,.25),wallMat);p.position.set(x,1.25,z);p.castShadow=true;g.add(p)}const roof=new THREE.Mesh(new THREE.ConeGeometry(2.6,1.7,4),new THREE.MeshStandardMaterial({color:0x5b3b24,roughness:1}));roof.position.y=3.05;roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);const front=new THREE.Mesh(new THREE.BoxGeometry(2.8,2.5,.18),wallMat);front.position.set(0,1.25,1.2);g.add(front);g.position.copy(player.position);g.position.x+=Math.sin(yaw)*4;g.position.z+=Math.cos(yaw)*4;g.userData={type:'house'};scene.add(g);objects.push(g)}
+// action aiming nearest
+function action(){if(document.getElementById('craft').style.display==='block')return toggleCraft();const p=new THREE.Vector3;camera.getWorldDirection(p);let target=null,best=99;for(const o of objects){if(o.position.distanceTo(player.position)>3.2||o.userData.type==='house')continue;const v=o.position.clone().sub(player.position).normalize();if(v.dot(p)>-.1){const d=o.position.distanceTo(player.position);if(d<best){best=d;target=o}}}if(!target)return toast('Tidak ada yang bisa diambil');if(target.userData.type==='rock'){target.userData.hp--;inv.Batu+=1;toast('Batu +1');if(target.userData.hp<=0){scene.remove(target);rocks.splice(rocks.indexOf(target),1)}}else if(target.userData.type==='tree'){target.userData.hp--;inv.Kayu+=1;toast('Kayu +1');if(target.userData.hp<=0){scene.remove(target);trees.splice(trees.indexOf(target),1)}}else if(target.userData.type==='animal'){target.userData.hp--;inv.Daging+=1;toast('Daging +1');if(target.userData.hp<=0){scene.remove(target);animals.splice(animals.indexOf(target),1)}}renderSlots();}
+// near prompt
+let lastClock=0;const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);dayTime+=dt*.002;if(dayTime>1)dayTime-=1;if(dayTime>.18&&dayTime<.22&&dayTime>lastClock)day++;lastClock=dayTime;hunger-=dt*.15;if(hunger<=0){hunger=0;health-=dt*2}if(hunger<100&&selected==='Daging'&&inv.Daging>0&&keys.Space){inv.Daging--;hunger=Math.min(100,hunger+30);renderSlots()} 
+// move
+const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(-Math.cos(yaw),0,Math.sin(yaw));let mx=jx+(keys.KeyD?1:0)-(keys.KeyA?1:0),mz=jz+(keys.KeyW?1:0)-(keys.KeyS?1:0);if(mx||mz){const len=Math.hypot(mx,mz);mx/=Math.max(1,len);mz/=Math.max(1,len);player.position.addScaledVector(forward,-mz*dt*5.5);player.position.addScaledVector(right,mx*dt*5.5)}const dist=Math.hypot(player.position.x,player.position.z);if(dist>29){const a=Math.atan2(player.position.z,player.position.x);player.position.x=Math.cos(a)*29;player.position.z=Math.sin(a)*29}
+vy-=18*dt;player.position.y+=vy*dt;if(player.position.y<0){player.position.y=0;vy=0}
+// animals wander
+animals.forEach(a=>{a.userData.phase+=dt;if(a.userData.phase>3){a.userData.phase=0;a.userData.dx=Math.random()*2-1;a.userData.dz=Math.random()*2-1}a.position.x+=a.userData.dx*dt*.25;a.position.z+=a.userData.dz*dt*.25;if(Math.hypot(a.position.x,a.position.z)>28)a.userData.dx*=-1});
+// camera follow
+const target=new THREE.Vector3(player.position.x,player.position.y+1.25,player.position.z);const offset=new THREE.Vector3(Math.sin(yaw)*7,4+pitch*4,Math.cos(yaw)*7);camera.position.lerp(target.clone().add(offset),.12);camera.lookAt(target);
+// sky
+sun.intensity=.5+Math.abs(Math.sin(dayTime*Math.PI*2))*2.5;scene.fog.color.set(dayTime<.18||dayTime>.82?0x6b7f8a:0x9bc5c7);water.position.y=-1.15+Math.sin(performance.now()*0.001)*.08;
+hunger=Math.max(0,hunger);health=Math.max(0,health);document.getElementById('hpbar').style.width=health+'%';document.getElementById('foodbar').style.width=hunger+'%';document.getElementById('coords').innerHTML=`HARI ${day}<br><small>PULAU UAP</small>`;
+// prompt
+let near=null,nd=3.2;for(const o of objects){const d=o.position.distanceTo(player.position);if(d<nd){nd=d;near=o}}const pr=document.getElementById('prompt');pr.style.display=near?'block':'none';pr.textContent=near?(near.userData.type==='rock'?'Sentuh ✋ untuk gali batu':near.userData.type==='tree'?'Sentuh ✋ untuk tebang kayu':'Sentuh ✋ untuk buru'):'';
+renderer.render(scene,camera)}animate();
+// shortcut craft
+document.querySelector('#craft');
+</script>
+</body></html>
